@@ -17,7 +17,7 @@ npm start
 L'interface de développement est disponible sur `http://localhost:4200`.
 L'URL de l'API est définie dans `src/environments/environment.development.ts`.
 
-L'API utilise HTTP Basic et ne fournit pas d'endpoint de connexion. Les identifiants sont gardés en mémoire uniquement; l'interface se déconnecte au rechargement. Le backend devra autoriser CORS pour l'origine Angular (`http://localhost:4200`).
+L'API utilise HTTP Basic et ne fournit pas d'endpoint de connexion. Pour maintenir la connexion après une actualisation, les identifiants sont conservés dans `sessionStorage` jusqu'à la fermeture de l'onglet. Ce stockage reste accessible au JavaScript de l'application : utilisez uniquement un appareil de confiance. Le backend devra autoriser CORS pour l'origine Angular (`http://localhost:4200`).
 
 Les pages métier restent à réaliser dans l'étape Features.
 

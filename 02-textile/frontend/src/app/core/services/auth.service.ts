@@ -9,6 +9,8 @@ interface Credentials {
   password: string;
 }
 
+const SESSION_STORAGE_KEY = 'textile.auth.credentials';
+
 const USER_ROLES: Record<string, string> = {
   admin: 'ADMIN',
   manager: 'MANAGER',
@@ -18,13 +20,14 @@ const USER_ROLES: Record<string, string> = {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  // Credentials stay in memory only; never persist Basic credentials in browser storage.
   private readonly credentials = signal<Credentials | null>(null);
   readonly isAuthenticated = computed(() => this.credentials() !== null);
   readonly username = computed(() => this.credentials()?.username ?? '');
   readonly role = computed(() => USER_ROLES[this.username().toLowerCase()] ?? '');
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {
+    this.credentials.set(this.restoreCredentials());
+  }
 
   login(username: string, password: string): Observable<void> {
     const authorization = this.toBasicAuthorization({ username, password });
@@ -32,12 +35,17 @@ export class AuthService {
     return this.http
       .get<AnalyticsResponse>(API_ENDPOINTS.statistics, { headers })
       .pipe(
-        tap(() => this.credentials.set({ username, password })),
+        tap(() => {
+          const credentials = { username, password };
+          sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(credentials));
+          this.credentials.set(credentials);
+        }),
         map(() => undefined),
       );
   }
 
   logout(): void {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
     this.credentials.set(null);
   }
 
@@ -48,6 +56,36 @@ export class AuthService {
 
   hasAnyRole(requiredRoles: readonly string[]): boolean {
     return requiredRoles.includes(this.role());
+  }
+
+  private restoreCredentials(): Credentials | null {
+    const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (stored === null) return null;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(stored);
+    } catch (error: unknown) {
+      if (!(error instanceof SyntaxError)) throw error;
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('username' in parsed) ||
+      !('password' in parsed) ||
+      typeof parsed.username !== 'string' ||
+      typeof parsed.password !== 'string' ||
+      !parsed.username ||
+      !parsed.password
+    ) {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+
+    return { username: parsed.username, password: parsed.password };
   }
 
   private toBasicAuthorization(credentials: Credentials): string {

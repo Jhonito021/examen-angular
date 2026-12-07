@@ -124,7 +124,10 @@ import { AuthService } from '../../core/services/auth.service';
             class="mt-8 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-500 shadow-sm"
           >
             <i class="fa-solid fa-shield-halved text-blue-600"></i>
-            <span>Accès authentifié. Vos identifiants restent protégés.</span>
+            <span
+              >Votre session reste active après actualisation et se termine à la fermeture de
+              l’onglet. Évitez les appareils partagés.</span
+            >
           </div>
         </div>
       </section>
