@@ -3,12 +3,18 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
+const AUTH_STORAGE_KEY = 'livraison.auth.credentials';
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly credentials = signal('');
   private loginAttempt = false;
+
+  constructor() {
+    this.credentials.set(sessionStorage.getItem(AUTH_STORAGE_KEY) ?? '');
+  }
 
   readonly isAuthenticated = computed(() => this.credentials().length > 0);
   readonly authorizationHeader = computed(() => {
@@ -43,11 +49,13 @@ export class AuthService {
     return this.http.get('/api/statistics').pipe(
       map(() => {
         this.loginAttempt = false;
+        sessionStorage.setItem(AUTH_STORAGE_KEY, encoded);
         return true;
       }),
       catchError(() => {
         this.loginAttempt = false;
         this.credentials.set('');
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
         return of(false);
       })
     );
@@ -56,6 +64,7 @@ export class AuthService {
   logout(): void {
     this.loginAttempt = false;
     this.credentials.set('');
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
   }
 
   handleUnauthorized(): void {
