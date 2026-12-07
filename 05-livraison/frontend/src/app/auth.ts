@@ -3,11 +3,13 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
+const AUTH_STORAGE_KEY = 'livraison.auth.credentials';
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly credentials = signal('');
+  private readonly credentials = signal(this.restoreCredentials());
   private loginAttempt = false;
 
   readonly isAuthenticated = computed(() => this.credentials().length > 0);
@@ -43,11 +45,13 @@ export class AuthService {
     return this.http.get('/api/statistics').pipe(
       map(() => {
         this.loginAttempt = false;
+        sessionStorage.setItem(AUTH_STORAGE_KEY, encoded);
         return true;
       }),
       catchError(() => {
         this.loginAttempt = false;
         this.credentials.set('');
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
         return of(false);
       })
     );
@@ -56,6 +60,7 @@ export class AuthService {
   logout(): void {
     this.loginAttempt = false;
     this.credentials.set('');
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
   }
 
   handleUnauthorized(): void {
@@ -63,6 +68,22 @@ export class AuthService {
       this.logout();
       void this.router.navigate(['/login'], { queryParams: { expired: '1' } });
     }
+  }
+
+  private restoreCredentials(): string {
+    const stored = sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (!stored) return '';
+
+    try {
+      if (atob(stored).includes(':')) return stored;
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'InvalidCharacterError') {
+        throw error;
+      }
+    }
+
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    return '';
   }
 }
 
