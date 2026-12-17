@@ -15,6 +15,11 @@ public record DeliveryOrderRequest(
         @NotNull @Positive BigDecimal volume,
         @NotBlank @Size(max = 2000) @Pattern(regexp = "NORMALE|URGENTE|TRES_URGENTE") String priority,
         @NotNull @Positive BigDecimal distance,
-        @NotBlank @Size(max = 2000) String zone,
         @NotNull LocalDateTime expectedAt) {
+
+    public DeliveryOrderRequest(String number, Long clientId, String pickupAddress, String deliveryAddress,
+            BigDecimal weight, BigDecimal volume, String priority, BigDecimal distance, String zone,
+            LocalDateTime expectedAt) {
+        this(number, clientId, pickupAddress, deliveryAddress, weight, volume, priority, distance, expectedAt);
+    }
 }

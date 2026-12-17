@@ -25,7 +25,6 @@ public final class DeliveryOrderMapper {
         e.setVolume(r.volume());
         e.setPriority(r.priority());
         e.setDistance(r.distance());
-        e.setZone(r.zone());
         e.setExpectedAt(r.expectedAt());
     }
 }

@@ -2541,6 +2541,40 @@ td strong {
   }
 }
 
+.delivery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.delivery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.delivery-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.delivery-actions .button {
+  flex: 1;
+}
+
+.button.danger {
+  color: #a92d38;
+  border: 1px solid #efc2c6;
+  background: #fff5f6;
+}
+
+@media (max-width: 640px) {
+  .delivery-actions {
+    flex-direction: column;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

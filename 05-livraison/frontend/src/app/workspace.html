@@ -72,6 +72,7 @@
       <form (ngSubmit)="submitForm()" #entityForm="ngForm">
         <div class="form-grid">
           @for (field of current.fields; track field.key) {
+            @if (!field.createOnly || !isEditing()) {
             <div class="form-field" [class.full-width]="field.type === 'textarea'">
               <label [for]="field.key">{{ field.label }} @if (field.required) { <span class="required">*</span> }</label>
               @if (field.relation) {
@@ -94,6 +95,7 @@
               }
               @if (field.hint) { <small class="field-hint">{{ field.hint }}</small> }
             </div>
+            }
           }
         </div>
         <div class="form-actions"><a class="button secondary" [routerLink]="isEditing() ? ['/', moduleKey(), record()?.['id']] : ['/', moduleKey()]">Annuler</a>

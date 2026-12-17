@@ -17,7 +17,7 @@ export interface ApiRecord {
 }
 
 export type ModuleKey = 'clients' | 'deliverers' | 'orders' | 'parcels' | 'incidents' | 'proofs';
-export type FieldKind = 'text' | 'email' | 'tel' | 'number' | 'datetime-local' | 'select' | 'textarea';
+export type FieldKind = 'text' | 'email' | 'tel' | 'password' | 'number' | 'datetime-local' | 'select' | 'textarea';
 export interface FormField {
   key: string;
   label: string;
@@ -28,6 +28,7 @@ export interface FormField {
   options?: string[];
   hint?: string;
   relation?: 'clients' | 'orders';
+  createOnly?: boolean;
 }
 export interface ModuleDefinition {
   title: string;
@@ -55,6 +56,8 @@ export const MODULES: Record<ModuleKey, ModuleDefinition> = {
     title: 'Livreurs', singular: 'livreur', endpoint: '/api/deliverers',
     fields: [
       { key: 'name', label: 'Nom complet', required: true },
+      { key: 'username', label: 'Identifiant de connexion', required: true, hint: 'Identifiant utilisé par le livreur pour se connecter.' },
+      { key: 'password', label: 'Mot de passe', type: 'password', required: true, createOnly: true, hint: 'Au moins 6 caractères.' },
       { key: 'phone', label: 'Téléphone', type: 'tel', required: true },
       { key: 'vehicle', label: 'Véhicule', required: true },
       { key: 'zone', label: 'Zone', required: true },
@@ -81,11 +84,10 @@ export const MODULES: Record<ModuleKey, ModuleDefinition> = {
       { key: 'priority', label: 'Priorité', type: 'select', required: true,
         options: ['NORMALE', 'URGENTE', 'TRES_URGENTE'] },
       { key: 'distance', label: 'Distance (km)', type: 'number', min: 0.01, step: 0.1, required: true },
-      { key: 'zone', label: 'Zone de livraison', required: true },
       { key: 'expectedAt', label: 'Livraison prévue le', type: 'datetime-local', required: true }
     ],
     columns: [{ key: 'number', label: 'Commande' }, { key: 'clientId', label: 'Client #' },
-      { key: 'zone', label: 'Zone' }, { key: 'priority', label: 'Priorité', format: 'status' },
+      { key: 'priority', label: 'Priorité', format: 'status' },
       { key: 'status', label: 'État', format: 'status' }, { key: 'price', label: 'Prix', format: 'currency' },
       { key: 'expectedAt', label: 'Échéance', format: 'date' }]
   },
@@ -163,6 +165,18 @@ export class LivraisonApi {
 
   tracking(id: number) {
     return this.http.get<unknown[]>(`/api/orders/${id}/tracking`);
+  }
+
+  myDeliveries() {
+    return this.http.get<ApiRecord[]>('/api/deliveries/mine');
+  }
+
+  confirmDelivery(id: number) {
+    return this.http.post<ApiRecord>(`/api/orders/${id}/confirm-delivery`, {});
+  }
+
+  refuseDelivery(id: number) {
+    return this.http.post<ApiRecord>(`/api/orders/${id}/refuse-delivery`, {});
   }
 
   statistics(from?: string, to?: string, zone = '') {

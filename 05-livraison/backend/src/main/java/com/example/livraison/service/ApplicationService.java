@@ -31,6 +31,12 @@ public interface ApplicationService {
 
     void deleteDeliverer(Long id);
 
+    List<DeliveryOrderResponse> delivererOrders(String username);
+
+    DeliveryOrderResponse confirmDelivererOrder(String username, Long orderId);
+
+    DeliveryOrderResponse refuseDelivererOrder(String username, Long orderId);
+
     PageResponse<DeliveryOrderResponse> listDeliveryOrder(String q, String status, String filter, Pageable pageable);
 
     DeliveryOrderResponse getDeliveryOrder(Long id);

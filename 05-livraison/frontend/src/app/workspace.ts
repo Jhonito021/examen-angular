@@ -191,6 +191,7 @@ export class WorkspacePage implements OnInit, OnDestroy {
     if (!definition) return;
     const payload: Record<string, unknown> = {};
     for (const field of definition.fields) {
+      if (field.createOnly && this.isEditing()) continue;
       const value = this.form[field.key];
       if (value === '' || value === null || value === undefined) {
         if (field.required) {
@@ -308,6 +309,32 @@ export class WorkspacePage implements OnInit, OnDestroy {
         return: 'Enregistrer le retour',
       };
       title = names[action] ?? action;
+      if (action === 'assign') {
+        const result = await this.api.list<ApiRecord>('/api/deliverers', '', '', 0, 100).toPromise();
+        const deliverers = result?.content.filter((deliverer) =>
+          ['DISPONIBLE', 'EN_LIVRAISON'].includes(String(deliverer['status'])),
+        ) ?? [];
+        const options = deliverers.map((deliverer) =>
+          `<option value="${deliverer['id']}">${this.escapeHtml(String(deliverer['name']))} — ${this.escapeHtml(String(deliverer['vehicle']))}</option>`,
+        ).join('');
+        if (!deliverers.length) {
+          await Swal.fire({ icon: 'warning', title: 'Aucun livreur disponible', confirmButtonText: 'Fermer' });
+          return;
+        }
+        const form = await Swal.fire({
+          title,
+          html: `<select id="delivererId" class="swal2-select">${options}</select>`,
+          showCancelButton: true,
+          confirmButtonText: 'Attribuer',
+          cancelButtonText: 'Annuler',
+          preConfirm: () => {
+            const value = (document.getElementById('delivererId') as HTMLSelectElement).value;
+            return value ? { delivererId: Number(value) } : undefined;
+          },
+        });
+        if (!form.isConfirmed || !form.value) return;
+        body = form.value;
+      } else {
       const confirmation = await Swal.fire({
         icon: action === 'cancel' ? 'warning' : 'question',
         title,
@@ -320,6 +347,7 @@ export class WorkspacePage implements OnInit, OnDestroy {
         cancelButtonText: 'Annuler',
       });
       if (!confirmation.isConfirmed) return;
+      }
     }
     this.api.action(`orders/${id}/${action}`, body).subscribe({
       next: () => {

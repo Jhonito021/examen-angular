@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/api")
@@ -89,6 +90,24 @@ public class OperationRestController {
     @GetMapping("/deliverers/available")
     public PageResponse<DelivererResponse> available(org.springframework.data.domain.Pageable pageable) {
         return service.listDeliverer("", "DISPONIBLE", "", pageable);
+    }
+
+    @GetMapping("/deliveries/mine")
+    @PreAuthorize("hasRole('LIVREUR')")
+    public List<DeliveryOrderResponse> myDeliveries(Authentication authentication) {
+        return service.delivererOrders(authentication.getName());
+    }
+
+    @PostMapping("/orders/{id}/confirm-delivery")
+    @PreAuthorize("hasRole('LIVREUR')")
+    public DeliveryOrderResponse confirmDelivery(@PathVariable Long id, Authentication authentication) {
+        return service.confirmDelivererOrder(authentication.getName(), id);
+    }
+
+    @PostMapping("/orders/{id}/refuse-delivery")
+    @PreAuthorize("hasRole('LIVREUR')")
+    public DeliveryOrderResponse refuseDelivery(@PathVariable Long id, Authentication authentication) {
+        return service.refuseDelivererOrder(authentication.getName(), id);
     }
 
     @GetMapping("/orders/{id}/tracking")

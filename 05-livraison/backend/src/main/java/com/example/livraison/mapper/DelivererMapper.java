@@ -11,7 +11,8 @@ public final class DelivererMapper {
 
     public static DelivererResponse response(Deliverer e) {
         return new DelivererResponse(e.getId(), e.getVersion(), e.getName(), e.getPhone(), e.getVehicle(), e.getZone(),
-                e.getMaxWeight(), e.getMaxVolume(), e.getDistanceToPickup(), e.getMaxDeliveries(), e.getStatus());
+                e.getMaxWeight(), e.getMaxVolume(), e.getDistanceToPickup(), e.getMaxDeliveries(), e.getStatus(),
+                e.getUsername());
     }
 
     public static void apply(DelivererRequest r, Deliverer e) {
@@ -24,5 +25,6 @@ public final class DelivererMapper {
         e.setDistanceToPickup(r.distanceToPickup());
         e.setMaxDeliveries(r.maxDeliveries());
         e.setStatus(r.status());
+        e.setUsername(r.username());
     }
 }

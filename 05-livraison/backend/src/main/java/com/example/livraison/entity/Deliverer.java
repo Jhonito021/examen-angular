@@ -28,6 +28,10 @@ public class Deliverer {
     private Integer maxDeliveries;
     @Column(length = 2000)
     private String status = "DISPONIBLE";
+    @Column(unique = true, length = 2000)
+    private String username;
+    @Column(length = 2000)
+    private String password;
 
     public Long getId() {
         return id;
@@ -107,5 +111,21 @@ public class Deliverer {
 
     public void setStatus(String value) {
         status = value;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String value) {
+        username = value;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String value) {
+        password = value;
     }
 }

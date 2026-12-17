@@ -33,9 +33,13 @@ export class AuthService {
   readonly roleLabel = computed(() => {
     const user = this.username().toLowerCase();
     return user === 'admin' ? 'Administrateur' : user === 'manager' ? 'Responsable' :
-      user === 'operator' ? 'Opérateur' : 'Utilisateur';
+      user === 'operator' ? 'Opérateur' : this.isDeliverer() ? 'Livreur' : 'Utilisateur';
   });
   readonly isAdmin = computed(() => this.username().toLowerCase() === 'admin');
+  readonly isDeliverer = computed(() => {
+    const user = this.username().toLowerCase();
+    return user.length > 0 && !['admin', 'manager', 'operator', 'user'].includes(user);
+  });
   readonly canManage = computed(() => ['admin', 'manager'].includes(this.username().toLowerCase()));
   readonly canOperate = computed(() =>
     ['admin', 'manager', 'operator'].includes(this.username().toLowerCase()));
@@ -107,5 +111,13 @@ export function adminGuard() {
 export function loginGuard() {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
+  return auth.isAuthenticated()
+    ? router.createUrlTree([auth.isDeliverer() ? '/deliveries' : '/dashboard'])
+    : true;
+}
+
+export function delivererGuard() {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.isDeliverer() ? true : router.createUrlTree(['/dashboard']);
 }

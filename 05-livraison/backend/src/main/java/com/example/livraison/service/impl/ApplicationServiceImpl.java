@@ -21,6 +21,7 @@ import org.springframework.ui.Model;
 import jakarta.persistence.criteria.*;
 import java.time.temporal.ChronoUnit;
 import java.util.stream.Collectors;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Service
 @Transactional
@@ -36,11 +37,13 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final SystemStateRepository state;
     private final AuditEventRepository auditRepository;
     private final SettingRepository settingRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public ApplicationServiceImpl(ClientRepository clientRepository, DelivererRepository delivererRepository,
             DeliveryOrderRepository deliveryOrderRepository, ParcelRepository parcelRepository,
             IncidentRepository incidentRepository, DeliveryProofRepository deliveryProofRepository,
-            SystemStateRepository state, AuditEventRepository auditRepository, SettingRepository settingRepository) {
+            SystemStateRepository state, AuditEventRepository auditRepository, SettingRepository settingRepository,
+            PasswordEncoder passwordEncoder) {
         this.clientRepository = clientRepository;
         this.delivererRepository = delivererRepository;
         this.deliveryOrderRepository = deliveryOrderRepository;
@@ -51,6 +54,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.state = state;
         this.auditRepository = auditRepository;
         this.settingRepository = settingRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // Rend les clés de configuration compréhensibles dans l'interface.
@@ -277,8 +281,14 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     public DelivererResponse createDeliverer(DelivererRequest request) {
         lock();
+        check(request.password() != null && request.password().length() >= 6, "Le mot de passe doit contenir au moins 6 caractères");
+        check(delivererRepository.findAll().stream()
+                .noneMatch(deliverer -> deliverer.getUsername() != null
+                        && deliverer.getUsername().equalsIgnoreCase(request.username())),
+                "Cet identifiant livreur existe déjà");
         var e = new Deliverer();
         DelivererMapper.apply(request, e);
+        e.setPassword(passwordEncoder.encode(request.password()));
         validateDeliverer(e);
         delivererRepository.saveAndFlush(e);
         afterCreate(e);
@@ -291,7 +301,16 @@ public class ApplicationServiceImpl implements ApplicationService {
         lock();
         var e = require(delivererRepository, id);
         beforeUpdate(e);
+        check(delivererRepository.findAll().stream()
+                .noneMatch(deliverer -> !deliverer.getId().equals(id)
+                        && deliverer.getUsername() != null
+                        && deliverer.getUsername().equalsIgnoreCase(request.username())),
+                "Cet identifiant livreur existe déjà");
         DelivererMapper.apply(request, e);
+        if (request.password() != null && !request.password().isBlank()) {
+            check(request.password().length() >= 6, "Le mot de passe doit contenir au moins 6 caractères");
+            e.setPassword(passwordEncoder.encode(request.password()));
+        }
         validateDeliverer(e);
         delivererRepository.saveAndFlush(e);
         audit("Deliverer", id, "Modification");
@@ -305,6 +324,52 @@ public class ApplicationServiceImpl implements ApplicationService {
         beforeDelete(e);
         delivererRepository.delete(e);
         audit("Deliverer", id, "Suppression");
+    }
+
+    private Deliverer requireDelivererUser(String username) {
+        check(username != null && !username.isBlank(), "Utilisateur livreur obligatoire");
+        return delivererRepository.findAll().stream()
+                .filter(deliverer -> username.equalsIgnoreCase(deliverer.getUsername()))
+                .findFirst()
+                .orElseThrow(() -> new InvalidOperationException("Compte livreur introuvable"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DeliveryOrderResponse> delivererOrders(String username) {
+        var deliverer = requireDelivererUser(username);
+        return deliveryOrderRepository.findAll().stream()
+                .filter(order -> Objects.equals(order.getDelivererId(), deliverer.getId()))
+                .filter(order -> "ASSIGNEE".equals(order.getStatus()))
+                .map(DeliveryOrderMapper::response)
+                .toList();
+    }
+
+    @Override
+    public DeliveryOrderResponse confirmDelivererOrder(String username, Long orderId) {
+        lock();
+        var deliverer = requireDelivererUser(username);
+        var order = require(deliveryOrderRepository, orderId);
+        check("ASSIGNEE".equals(order.getStatus()), "Cette commande n'est pas en attente de confirmation");
+        check(Objects.equals(order.getDelivererId(), deliverer.getId()), "Cette commande appartient à un autre livreur");
+        order.setStatus("PRISE_EN_CHARGE");
+        audit("DeliveryOrder", orderId, "Confirmation par le livreur : " + deliverer.getName());
+        return DeliveryOrderMapper.response(order);
+    }
+
+    @Override
+    public DeliveryOrderResponse refuseDelivererOrder(String username, Long orderId) {
+        lock();
+        var deliverer = requireDelivererUser(username);
+        var order = require(deliveryOrderRepository, orderId);
+        check("ASSIGNEE".equals(order.getStatus()), "Cette commande n'est pas en attente de confirmation");
+        check(Objects.equals(order.getDelivererId(), deliverer.getId()), "Cette commande appartient à un autre livreur");
+        var previousDelivererId = order.getDelivererId();
+        order.setDelivererId(null);
+        order.setStatus("CREEE");
+        release(previousDelivererId);
+        audit("DeliveryOrder", orderId, "Refus par le livreur : " + deliverer.getName());
+        return DeliveryOrderMapper.response(order);
     }
 
     // Commandes : recherche et gestion du cycle de livraison.
@@ -666,22 +731,18 @@ public class ApplicationServiceImpl implements ApplicationService {
                 + load(d.getId()).size() * cfg("score.load");
     }
 
-    // Choisit un livreur compatible selon sa zone, sa capacité et son score.
-    // Sélectionne un livreur disponible qui respecte zone et capacités.
-    private void assign(DeliveryOrder o) {
+    // L'attribution est choisie manuellement par l'utilisateur.
+    private void assign(DeliveryOrder o, Long delivererId) {
         draft(o);
-        var d = delivererRepository.findAll().stream()
-                .filter(v -> Set.of("DISPONIBLE", "EN_LIVRAISON").contains(v.getStatus())
-                        && v.getZone().equalsIgnoreCase(o.getZone()))
-                .filter(v -> {
-                    var assigned = load(v.getId());
-                    return assigned.size() < v.getMaxDeliveries()
-                            && assigned.stream().mapToDouble(x -> x.getWeight().doubleValue()).sum()
-                                    + o.getWeight().doubleValue() <= v.getMaxWeight().doubleValue()
-                            && assigned.stream().mapToDouble(x -> x.getVolume().doubleValue()).sum()
-                                    + o.getVolume().doubleValue() <= v.getMaxVolume().doubleValue();
-                }).min(Comparator.comparingDouble((Deliverer v) -> score(v, o)).thenComparing(Deliverer::getId))
-                .orElseThrow(() -> new ConflictException("Aucun livreur compatible"));
+        var d = require(delivererRepository, delivererId);
+        check(Set.of("DISPONIBLE", "EN_LIVRAISON").contains(d.getStatus()), "Ce livreur n'est pas disponible");
+        var assigned = load(d.getId());
+        check(assigned.size() < d.getMaxDeliveries()
+                && assigned.stream().mapToDouble(x -> x.getWeight().doubleValue()).sum()
+                        + o.getWeight().doubleValue() <= d.getMaxWeight().doubleValue()
+                && assigned.stream().mapToDouble(x -> x.getVolume().doubleValue()).sum()
+                        + o.getVolume().doubleValue() <= d.getMaxVolume().doubleValue(),
+                "Ce livreur ne peut pas prendre cette commande");
         o.setDelivererId(d.getId());
         o.setStatus("ASSIGNEE");
         d.setStatus("EN_LIVRAISON");
@@ -710,7 +771,10 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         var o = require(deliveryOrderRepository, id);
         switch (operation) {
-            case "assign" -> assign(o);
+            case "assign" -> {
+                check(r.delivererId() != null, "Sélectionnez un livreur");
+                assign(o, r.delivererId());
+            }
             case "pickup" -> {
                 check("ASSIGNEE".equals(o.getStatus()), "Attribuez la commande avant l'enlèvement");
                 o.setStatus("PRISE_EN_CHARGE");

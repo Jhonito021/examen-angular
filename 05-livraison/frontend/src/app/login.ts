@@ -50,7 +50,7 @@ export class LoginPage {
     this.auth.login(this.username, this.password).subscribe(valid => {
       this.loading.set(false);
       if (valid) {
-        void this.router.navigate(['/dashboard']);
+        void this.router.navigate([this.auth.isDeliverer() ? '/deliveries' : '/dashboard']);
       } else {
         this.error.set('Identifiant ou mot de passe invalide, ou serveur indisponible.');
       }

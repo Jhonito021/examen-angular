@@ -6,6 +6,12 @@
 
   <div class="nav-caption">ESPACE DE TRAVAIL</div>
   <nav class="main-nav" aria-label="Navigation principale" (click)="onNavigate()">
+    @if (auth.isDeliverer()) {
+    <a routerLink="/deliveries" routerLinkActive="active"
+      ><span class="nav-icon"><fa-icon [icon]="icons.deliverers" /></span
+      ><span class="nav-text">Mes livraisons</span></a
+    >
+    } @else {
     <a routerLink="/dashboard" routerLinkActive="active"
       ><span class="nav-icon"><fa-icon [icon]="icons.gauge" /></span
       ><span class="nav-text">Vue générale</span></a
@@ -26,16 +32,18 @@
       ><span class="nav-icon"><fa-icon [icon]="icons.parcels" /></span
       ><span class="nav-text">Colis</span></a
     >
-    <a routerLink="/incidents" routerLinkActive="active"
+    <!-- <a routerLink="/incidents" routerLinkActive="active"
       ><span class="nav-icon"><fa-icon [icon]="icons.incidents" /></span
       ><span class="nav-text">Incidents</span></a
-    >
-    <a routerLink="/proofs" routerLinkActive="active"
+    > -->
+    <!-- <a routerLink="/proofs" routerLinkActive="active"
       ><span class="nav-icon"><fa-icon [icon]="icons.proofs" /></span
       ><span class="nav-text">Preuves de livraison</span></a
-    >
+    > -->
+    }
   </nav>
 
+  @if (!auth.isDeliverer()) {
   <div class="nav-caption reports-caption">PILOTAGE</div>
   <nav class="main-nav">
     <a routerLink="/statistics" routerLinkActive="active"
@@ -49,6 +57,7 @@
       >
     }
   </nav>
+  }
 
   <div class="sidebar-footer">
     <span class="avatar">{{ auth.username().slice(0, 1).toUpperCase() }}</span>
